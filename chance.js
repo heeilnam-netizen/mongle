@@ -2,6 +2,8 @@
 let s = 0;
 /** From now on chance follows this number; 0 makes it free again. */
 export const seed = (n) => { s = n ? 1 + (Math.abs(n | 0) % 2147483645) : 0; };
+/** Where chance stands now, to go on from there on another machine. */
+export const chance = (n) => (n === undefined ? s : (s = n | 0));
 export const roll = () => (s ? ((s = (s * 16807) % 2147483647) - 1) / 2147483646 : Math.random());
 // Browsers may round these a little differently, plus, minus, times, divide and the square root never. So they are built from those.
 const { sin, cos } = Math, A = 1.57079632673412561417, B = 6.07710050650619224932e-11, sqrt = Math.sqrt;
