@@ -67,3 +67,5 @@ body.tale:has(#talk.flat.up.on) #hp3,body.tale:has(#talk.flat.up.on) #hp4{visibi
 @media (max-height:480px){#hp3 .pw,#hp4 .pw{font-size:12px}}
 
 @media(orientation:portrait){body:has(#title.on) #pad{display:none!important}}
+/*title*/
+#ask:empty{display:none}#ways{flex-wrap:nowrap}#online{background:#6fcfb0!important;color:#fff!important;-webkit-text-stroke:4px #3a9c80!important;paint-order:stroke fill;box-shadow:0 4px 0 #3f9f84!important}#ways button{white-space:nowrap}
