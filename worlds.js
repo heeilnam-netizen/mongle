@@ -69,10 +69,10 @@ export function stage(id) {
   return Object.assign(T, { goal: x - 1.7, gy: last.y, end: x });
 }
 /** The spaces of a world's walk, in order. */
-export const SPACES = ['start', 'play', 'gift', 'road', 'shop', 'play', 'gift', 'road', 'rest', 'play', 'shop', 'road', 'gift', 'play', 'rest', 'road', 'boss'];
-/** How far a throw of n carries from here: nobody walks past a road or the boss. */
-export const reach = (at, n) => { let i = at; while (n-- > 0 && i < SPACES.length - 1) { i++; if (SPACES[i] === 'road' || SPACES[i] === 'boss') break; } return i; };
-export const SPACE = { start: ['출발', '#c9b8d8'], road: ['길', '#7dd3a0'], play: ['놀이', '#ff9fbe'], gift: ['깜짝', '#ffcf66'], shop: ['가게', '#b79cf0'], rest: ['쉼터', '#86cdf7'], boss: ['두목', '#ff8a70'] };
+export const SPACES = ['start', 'gift', 'play', 'hop', 'shop', 'road', 'play', 'gift', 'rest', 'play', 'road', 'gift', 'shop', 'hop', 'play', 'road', 'gift', 'play', 'rest', 'road', 'gift', 'boss'], HOP = 5, DIE = 6;
+/** How far a throw of n carries from here: only the end of the road stops anybody. */
+export const reach = (at, n) => Math.min(SPACES.length - 1, at + n);
+export const SPACE = { start: ['출발', '#c9b8d8'], road: ['길', '#7dd3a0'], play: ['놀이', '#ff9fbe'], gift: ['깜짝', '#ffcf66'], shop: ['가게', '#b79cf0'], rest: ['쉼터', '#86cdf7'], hop: ['슝', '#ffa766'], boss: ['두목', '#ff8a70'] };
 /** What the neighbours tell at a resting place, and how each world ends. */
 export const TALES = { 1: [['gran', '쿵쿵이는 원래 제일 다정한 아이였단다. 비가 끊긴 날부터 심술이 났지 뭐니. 초대장을 보면 좋아할 텐데.'], ['snail', '쿵쿵이 머리 위 새싹이 시들었더라고요. 비라도 한 번 맞으면 좋을 텐데.']], 2: [['tanu', '뚜껑이는 손님을 기다리다가 불을 너무 세게 땠어요. 정작 자기도 목욕을 못 한답니다.'], ['hog', '솥뚜껑을 쓴 건요, 얼굴이 빨개진 걸 숨기려고 그런 거래요. 쉿!']], 3: [['ewe', '꽁꽁이는 눈나라에서 제일가는 뜨개 선수예요. 그런데 올해는 아무도 장갑을 찾으러 오지 않았대요.'], ['peng', '저, 사실은요… 눈보라에 편지 자루가 날아갔어요. 꽁꽁이한테 말할 용기가 안 나요.']], 4: [['frog', '하암이는 연못에서 제일 잘 자는 아이였어요. 코 고는 소리가 자장가였다니까요. 그 소리가 그리워요.'], ['crane', '밤마다 하암이 머리맡에 작은 우산이 하나씩 놓여 있답니다. 누가 두고 가는 걸까요?']], 5: [['rabbit', '그믐이가 달떡을 아주 많이 부탁했어. 손님이 올 거라나? 그런데 갑자기 취소한대.'], ['owl', '해가 뜬 낮에는 모두 하늘을 보지. 그런데 밤하늘을 올려다봐 주는 아이는 많지 않단다.']] };
 export const ENDS = { 1: '초대장을 전하고 답장을 받았어요. “꼭 갈게, 쿵!”', 2: '두 번째 답장을 받았어요. “빨간 얼굴 그대로 갈게!”', 3: '세 번째 답장을 받았어요. “초대받는 기분이 이렇게 좋은 거였구나!”', 4: '네 번째 답장을 받았어요. “베개 들고 갈게… 쿠울.”', 5: '쓰다 만 편지에 드디어 이름이 적혔어요. “제 이름은 그믐이예요.”' };

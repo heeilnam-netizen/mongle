@@ -15,5 +15,6 @@ export const SPOTS = {
   shop: S(`<path d="M13 28h38v24H13z" ${w}/><path d="M10 12h44l3 14q-4 7-9 0-4 7-8 0-4 7-8 0-4 7-8 0-4 7-8 0-5 7-9 0z" ${w}/><path d="M20 12v14M32 12v14M44 12v14" stroke="#b79cf0" stroke-width="3"/><rect x="33" y="35" width="11" height="17" rx="3" fill="#b79cf0"/><circle cx="23" cy="40" r="4" fill="#b79cf0"/>`),
   rest: S(`<path d="M12 27h34v10q0 16-17 16T12 37z" ${w}/><path d="M46 30q11 0 8 8-3 6-10 5" ${l}/><path d="M22 20q-4-5 0-9M34 20q-4-5 0-9" ${l}/>`),
   tale: S(`<path d="M32 10c14 0 23 7 23 18S46 46 34 46L20 55l3-11C13 41 9 36 9 28c0-11 9-18 23-18" ${w}/><path d="M32 39Q19 30 23 23q5-5 9 1 4-6 9-1 4 7-9 16" fill="#86cdf7"/>`),
+  hop: S(`<path d="M10 48Q14 16 40 20" ${l}/><path d="M36 7l19 15-21 13z" ${w}/><circle cx="12" cy="50" r="5" ${w}/>`),
   boss: S(`<path d="M10 20l11 10 11-18 11 18 11-10-4 30H14z" ${w}/><circle cx="32" cy="38" r="5" fill="#ff8a70"/><circle cx="20" cy="40" r="3" fill="#ff8a70"/><circle cx="44" cy="40" r="3" fill="#ff8a70"/>`) };
 export const uri = (s) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
