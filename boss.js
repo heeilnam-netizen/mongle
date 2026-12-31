@@ -9,8 +9,8 @@ export class Boss {
   get fury() { const e = ((this.w.L.world || 3) - 3) * .03; return (this.ph < 2 ? 1.02 : this.hp > this.max * .22 ? 1.08 : 1.18) + e; }
   get dizzy() { return this.st === 'dizzy'; }
   get fights() { return this.on && !['down', 'cry', 'glad'].includes(this.st); }
-  /** Back to its place; what it has lost by halves stays lost. */
-  calm() { this.on = 0; this.st = 'sleep'; this.t = 0; this.x = this.home; this.y = this.A.y; this.vy = 0; this.dir = -1; this.inv = 0; this.n = 0; this.gate = 0; this.waves.length = this.rocks.length = 0; this.hp = this.ph === 2 ? this.max / 2 : this.max; for (const h of this.hands) { h.st = 'home'; h.x = this.x + h.s * 1.95; h.y = this.y; } for (const e of this.minions) e.st = 'gone'; }
+  /** Back to its place; what it has lost stays lost. */
+  calm() { this.on = 0; this.st = 'sleep'; this.t = 0; this.x = this.home; this.y = this.A.y; this.vy = 0; this.dir = -1; this.inv = 0; this.n = 0; this.gate = 0; this.waves.length = this.rocks.length = 0; this.hp = this.hp > 0 ? Math.min(this.hp, this.ph === 2 ? this.max / 2 : this.max) : this.ph === 2 ? this.max / 2 : this.max; for (const h of this.hands) { h.st = 'home'; h.x = this.x + h.s * 1.95; h.y = this.y; } for (const e of this.minions) e.st = 'gone'; }
   go(st) { this.st = st; this.t = 0; this.k = 0; this.h0 = this.side = null; this.gap = 0; this.gave = 0; this.w.say('k' + st, this.x, this.y); }
   /** It turns to another friend with every deed. */
   prey() { const w = this.w, n = w.ps.length; for (let i = 0; i < n; i++) { const p = w.ps[(this.n + i) % n]; if (w.up(p)) return p; } return w.ps[0]; }

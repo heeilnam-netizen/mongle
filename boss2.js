@@ -5,7 +5,7 @@ export class Toad extends Boss {
   constructor(w, A) { super(w, A); this.max -= 8; this.hp = this.max; this.jets = []; this.hands = []; this.lid = { on: 1, x: 0, d: 0 }; this.tng = 0; }
   /** While its lid is away its bare head is out: that counts as a moment to strike, like being dizzy. */
   get dizzy() { return this.st === 'dizzy' || (this.st === 'lid' && this.lid && !this.lid.on); }
-  calm() { const h = this.hp; this.hands = []; super.calm(); if (h > 0) this.hp = Math.min(this.hp, h); /* what was won stays won when one has to start over */ this.hands = []; this.jets = []; this.lid = { on: 1, x: this.x, d: 0 }; this.tng = 0; this.air = 0; }
+  calm() { this.hands = []; super.calm(); this.hands = []; this.jets = []; this.lid = { on: 1, x: this.x, d: 0 }; this.tng = 0; this.air = 0; }
   clear() { super.clear(); this.jets = []; if (this.lid) this.lid.on = 1; this.tng = 0; this.air = 0; }
   next() { this.go(ORDER[this.ph][this.n++ % 4]); }
   touch(x, y, r = .2) { return this.fights && this.st !== 'sleep' && this.st !== 'wake' && Math.abs(x - this.x) < KING.w + r && y > this.y - .2 && y < this.y + KING.h + r; }
