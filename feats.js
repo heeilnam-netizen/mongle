@@ -43,13 +43,15 @@ export function feats(w, dt) {
   if (B?.fights) { const n = B.ph < 2 ? 0 : B.hp > B.max * .22 ? 1 : 2; if (n > (B.sweets || 0)) { B.sweets = n; w.ps.forEach((_, i) => w.items.push({ id: ++w.id, k: POW[1 + (L.world + n * 2 + i) % 4], x: (B.A.x0 + B.A.x1) / 2 + (i - (w.ps.length - 1) / 2) * 1.6, y: B.A.y + 7, vx: 0, vy: 0, t: 0 })); } else if (B.ph < 2) B.sweets = 0; }
   w.chased = 0; for (const c of L.chases) chase(w, c, dt);
 }
+/** How big it is: anyone can jump over it. */
+export const FAT = .85;
 /** It starts behind whoever comes last, rolls and hops over the gaps, slows down when it is hit, and bursts at the end of its way. */
 function chase(w, c, dt) {
   const up = w.ps.filter((p) => w.up(p)); if (!up.length || c.st === 'done') return; const a = Math.min(...up.map((p) => p.x)), z = Math.max(...up.map((p) => p.x)); c.cool = Math.max(0, c.cool - dt);
   if (c.st === 'wait') { if (!c.cool && a > c.x0 + 2.5 && a < c.x1 - 15) { Object.assign(c, { st: 'run', x: a - 9.5, y: up[0].y + 3.5, vy: 0, slow: 0 }); w.say('chase', c.x, c.y); } return; }
-  if (z < c.x - 2.6) { c.st = 'wait'; c.cool = 1.6; w.say('poof', c.x, c.y + 1); return; } w.chased = 1; c.slow = Math.max(0, c.slow - dt); const v = (c.slow ? 2.6 : 4.9 + clamp((a - c.x - 5) * .4, 0, 2.4)), o = c.x; c.x += v * dt; c.roll += (c.x - o) / 1.2;
+  if (z < c.x - 2.6) { c.st = 'wait'; c.cool = 1.6; w.say('poof', c.x, c.y + 1); return; } w.chased = 1; c.slow = Math.max(0, c.slow - dt); const v = (c.slow ? 2.4 : 4.6 + clamp((a - c.x - 5) * .4, 0, 2)), o = c.x; c.x += v * dt; c.roll += (c.x - o) / FAT;
   const oy = c.y; c.vy -= 26 * dt; c.y += c.vy * dt; const f = c.vy < 0 && w.floor(c.x, oy + .7); if (f && c.y < f.y) { if (c.vy < -6) w.say('kthump', c.x, f.y); c.y = f.y; c.vy = 0; if (!w.floor(c.x + .7, c.y + .4) || w.floor(c.x + .7, c.y + .4).y < c.y - 3) c.vy = 9.5; } { const h = w.L.isles.find((i) => !i.thin && !i.path && !i.slide && i.x + i.w > c.x + .4); if (h && c.y < h.y - .6) { if (c.x > h.x - .8) c.y = h.y; c.vy = Math.max(c.vy, 11); } } // never below the ground it is on, or comes to
-  for (const s of w.shots) if (!s.spent && s.t < s.life && Math.hypot(s.x - c.x, s.y - c.y - 1.2) < 1.5) { if (s.pw !== 'boom') s.t = s.life; c.slow = Math.max(c.slow, .3); w.say('bop', s.x, s.y); }
+  for (const s of w.shots) if (!s.spent && s.t < s.life && Math.hypot(s.x - c.x, s.y - c.y - FAT) < 1.3) { if (s.pw !== 'boom') s.t = s.life; c.slow = Math.max(c.slow, .5); w.say('bop', s.x, s.y); }
   for (const e of w.foes) if (Math.abs(e.x - c.x) < 1.3 && Math.abs(e.y - c.y) < 1.6) w.strike(e, 1, 9, 7);
-  w.each((p) => { if (Math.abs(p.x - c.x) < 1.35 && p.y < c.y + 2 && p.y > c.y - 1.2) { if (!p.inv) w.hurt(1); p.vx = Math.max(p.vx, 9); c.slow = 1.5; } }); if (c.x > c.x1) { c.st = 'done'; w.say('burst', c.x, c.y + 1.2); w.use(w.ps[0]); w.gain(8, c.x, c.y + 2.4); }
+  w.each((p) => { const d = Math.abs(p.x - c.x); if (d < 1.15 && !p.gnd && p.vy < 2 && p.y > c.y + .7 && p.y < c.y + 1.75) { p.vy = 11.5; p.air = 1; p.pound = 0; p.flap = 1; c.slow = Math.max(c.slow, .8); w.say('boing', p.x, p.y); } /* from above it is a bouncy ball */ else if (d < .92 && p.y < c.y + 1.2 && p.y > c.y - 1.2) { if (!p.inv) w.hurt(1); p.vx = Math.max(p.vx, 9); c.slow = 1.5; } }); if (c.x > c.x1) { c.st = 'done'; w.say('burst', c.x, c.y + 1.2); w.use(w.ps[0]); w.gain(8, c.x, c.y + 2.4); }
 }

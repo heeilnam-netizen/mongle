@@ -1,7 +1,7 @@
 // As many as four far apart in one game. Only the keys travel: all machines take the same steps, each step once everybody's keys for it are known.
 // Who opened the room (the first one) stands in the middle: the others are tied to it alone, and it passes on what each of them does.
 import { roll, seed, chance } from './chance.js'; import { M } from './sound.js';
-const $ = (q) => document.querySelector(q), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), STEP = 1000 / 60, VER = 4, MOST = 4, KINDS = ['cloud', 'capy', 'seal', 'duck'], PRE = 'mongle-sky-', LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+const $ = (q) => document.querySelector(q), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), STEP = 1000 / 60, VER = 5, MOST = 4, KINDS = ['cloud', 'capy', 'seal', 'duck'], PRE = 'mongle-sky-', LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const lib = () => (window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = LIB; s.onload = ok; s.onerror = () => { s.remove(); no(Error('lib')); }; document.head.append(s); }));
 export const online = (G, { load, clean, fresh }) => {
   const box = $('#room'); let peer = null, conn = null, code = '', wantCode = '', tries = 0, lost = 0, pinger = 0, late = 0, epoch = 0;

@@ -1,5 +1,5 @@
 // Talking: bubbles over the heads of those who speak, letters that come one by one with a voice, and the camera drawn near.
-import { FOLK, PROLOGUE, ARRIVE, ROAD, BIG, FINALE } from './story.js'; import { WORLDS } from './worlds.js'; import { keys } from './rules.js'; import { note } from './sound.js';
+import { FOLK, PROLOGUE, ARRIVE, BRIDGE, ROAD, BIG, FINALE } from './story.js'; import { WORLDS } from './worlds.js'; import { keys } from './rules.js'; import { note } from './sound.js';
 const $ = (q) => document.querySelector(q), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), SPEED = 26;
 /** How each one sounds while speaking: height, length, kind of tone, loudness, bend. */
 const TONE = { cloud: [560, .07, 'sine', .07, 1.14], capy: [235, .1, 'triangle', .12, .93], seal: [430, .06, 'triangle', .08, 1.05], duck: [370, .05, 'square', .03, .78], king: [112, .11, 'square', .05, .8], toad: [150, .1, 'sawtooth', .04, 1.3], yeti: [205, .1, 'triangle', .12, .82], hippo: [98, .13, 'triangle', .15, .86], moon: [330, .09, 'sine', .11, 1.08], folk: [480, .05, 'triangle', .06, 1.1] };
@@ -41,10 +41,10 @@ export const talking = (G, NAME) => {
   // ---- where the story speaks
   const once = (id, lines, then) => { if (!lines || S().told[id]) return then?.(); S().told[id] = 1; G.keep(); G.talk(lines, then); };
   G.prologue = (then) => { document.body.classList.add('dawn'); G.talk(PROLOGUE, () => { document.body.classList.remove('dawn'); S().seen = 1; G.keep(); then(); }); };
-  G.finale = (then) => { document.body.classList.add('dawn'); G.talk(FINALE, () => { document.body.classList.remove('dawn'); then(); }); }; G.arrive = () => { const w = S().w, way = S().way === 'road' ? 'road' : 'dice', L = ARRIVE[w].filter((l) => !l[2] || l[2] === way); if (!S().told['w' + w]) { S().told[way + w] = 1; once('w' + w, L); } else once(way + w, L.filter((l) => l[2])); }; G.clue = (id) => once(id, ROAD[id]);
+  G.finale = (then) => { document.body.classList.add('dawn'); G.talk(FINALE, () => { document.body.classList.remove('dawn'); then(); }); }; G.arrive = (then) => { const w = S().w, way = S().way === 'road' ? 'road' : 'dice', L = ARRIVE[w].filter((l) => !l[2] || l[2] === way); if (!S().told['w' + w]) { S().told[way + w] = 1; once('w' + w, [...(BRIDGE[w] || []), ...L], then); } else { const M = L.filter((l) => l[2]); once(way + w, M.length ? M : null, then); } }; G.clue = (id) => once(id, ROAD[id]);
   /** What happens with a big one: it wakes and speaks, cries out half way, and makes up. */
   G.big = (k) => {
-    const w = G.w, Q = BIG[w.L.world]; if (!Q || !G.id) return; const old = S().boss[w.L.world] && S().told['b' + w.L.world], me = G.duo ? G.two[0] : G.who;
+    const w = G.w, Q = BIG[w.L.world]; if (!Q || !G.id) return; const old = S().told['b' + w.L.world], me = G.duo ? G.two[0] : G.who;
     if (k === 'kmeet') G.talk(old ? Q.again : Q.meet, null, 'meet'); else if (k === 'krage' && !old) { G.shout('boss', Q.rage, 2.5); mut.then = () => G.w === w && w.boss.fights && G.shout('me', Q.calm[me], 2); } else if (k === 'kgate' && !old) S().told['b' + w.L.world] = 1, G.keep(), G.talk(Q.end, null, 'end');
   };
 };

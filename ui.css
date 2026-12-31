@@ -72,3 +72,6 @@ body.tale:has(#talk.flat.up.on) #hp3,body.tale:has(#talk.flat.up.on) #hp4{visibi
 /*seats*/
 #mode:empty,#how:empty,.net #mode{display:none!important}#mode .seat{color:#fff}#mode .seat.p1{background:#ff7d45}#mode .seat.p2{background:#4a90e8}#mode .seat.p3{background:#3fae7c}#mode .seat.p4{background:#9a72e6}#mode .add{background:#ffffffb0;color:#5b4a68}#mode .add i{font-style:normal;opacity:.75;margin-left:5px}#mode kbd{font:inherit;background:#5b4a68;color:#fff;border-radius:5px;padding:0 7px}
 @media(min-height:521px) and (min-aspect-ratio:1/1){#more{bottom:8px;gap:5px}}
+/*trek*/
+#legs span{min-width:32px;height:32px;padding:0 9px;border-radius:99px;font:400 15px/28px var(--cute);background:#fffdf9;color:#7a668f;border:2px solid #fff;box-sizing:border-box;text-align:center;opacity:.65}#legs span.got{background:#c9efcf;color:#3f8a5c;opacity:1}#legs span.here{background:#ffd257;color:#7a4a12;scale:1.12;opacity:1}.easy #dots button{pointer-events:none}
+.auto{position:relative;overflow:hidden;isolation:isolate}.auto:before{content:'';position:absolute;inset:0;z-index:-1;background:#ff9f3e;transform-origin:0 0;transform:scaleX(0);animation:fillup var(--ms) linear forwards}@keyframes fillup{to{transform:scaleX(1)}}
