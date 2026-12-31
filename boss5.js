@@ -3,7 +3,7 @@ import { Boss, KING } from './boss.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sgn = (v) => Math.sign(v) || 1, ORDER = { 1: ['stars', 'swing', 'comets', 'night'], 2: ['night', 'swing', 'comets', 'stars'] };
 export const THREAD = 9.4, FRIENDS = [['쿵쿵이의 응원', '#ff6f6a'], ['뚜껑이의 응원', '#ffa24a'], ['꽁꽁이의 응원', '#ffd94f'], ['하암이의 응원', '#5fd08a']];
 export class Moon extends Boss {
-  constructor(w, A) { super(w, A); this.max = w.ps.length > 1 ? 104 : 76; this.hp = this.max; this.hands = []; this.orb = []; this.fly = []; this.com = []; this.big = null; this.dark = 0; this.eyes = null; this.sw = 0; this.lights = 0; }
+  constructor(w, A) { super(w, A); this.max = 104 + 38 * (w.ps.length - 1); this.hp = this.max; this.hands = []; this.orb = []; this.fly = []; this.com = []; this.big = null; this.dark = 0; this.eyes = null; this.sw = 0; this.lights = 0; }
   calm() { this.hands = []; super.calm(); this.hands = []; this.clean(); this.dark = 0; this.lights = 0; this.ang = 0; }
   clean() { this.orb = []; this.fly = []; this.com = []; this.big = null; this.eyes = null; this.sw = 0; this.dash = 0; this.air = 0; this.gone = 0; }
   clear() { super.clear(); this.clean(); }

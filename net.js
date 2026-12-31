@@ -1,6 +1,6 @@
 // Two far apart in one game. Only the keys travel: both machines take the same steps, each step once both know what both did in it.
 import { roll, seed } from './chance.js';
-const $ = (q) => document.querySelector(q), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), STEP = 1000 / 60, VER = 1, PRE = 'mongle-sky-', LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+const $ = (q) => document.querySelector(q), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), STEP = 1000 / 60, VER = 2, PRE = 'mongle-sky-', LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const lib = () => (window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = LIB; s.onload = ok; s.onerror = () => { s.remove(); no(Error('lib')); }; document.head.append(s); }));
 export const online = (G, { load, clean, fresh }) => {
   const box = $('#room'); let peer = null, conn = null, code = '', wantCode = '', tries = 0, lost = 0, pinger = 0;

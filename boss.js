@@ -1,10 +1,12 @@
 // 바위 대장 쿵쿵이: what it does, when it can be struck, and how it is cheered up. No drawing in here.
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sgn = (v) => Math.sign(v) || 1, ease = (u) => u * u * (3 - 2 * u);
-export const KING = { hp: 60, two: 84, w: 1.5, h: 2.75, hand: .72 };
+export const KING = { hp: 88, two: 34, w: 1.5, h: 2.75, hand: .72 };
 const ORDER = { 1: ['fist', 'leap', 'sweep', 'rain'], 2: ['leap', 'fist', 'rain', 'sweep'] };
 /** Every deed is announced first, can be dodged with a plain jump or a few steps, and ends in a moment to strike back. */
 export class Boss {
-  constructor(w, A) { this.w = w; this.A = A; this.max = w.ps.length > 1 ? KING.two : KING.hp; this.hp = this.max; this.ph = 1; this.home = A.x1 - 3.3; this.hands = [-1, 1].map((s) => ({ s, x: 0, y: 0, vx: 0, st: 'home', t: 0 })); this.waves = []; this.rocks = []; this.minions = w.foes.filter((e) => e.minion); this.calm(); this.st = 'sleep'; }
+  constructor(w, A) { this.w = w; this.A = A; this.max = KING.hp + 8 * ((w.L.world || 4) - 4) + KING.two * (w.ps.length - 1); /* each island's is a little stronger */ this.hp = this.max; this.ph = 1; this.home = A.x1 - 3.3; this.hands = [-1, 1].map((s) => ({ s, x: 0, y: 0, vx: 0, st: 'home', t: 0 })); this.waves = []; this.rocks = []; this.minions = w.foes.filter((e) => e.minion); this.calm(); this.st = 'sleep'; }
+  /** How fast it lives: quicker when half is gone, and quicker still at the very end. */
+  get fury() { const e = ((this.w.L.world || 3) - 3) * .03; return (this.ph < 2 ? 1.02 : this.hp > this.max * .22 ? 1.08 : 1.18) + e; }
   get dizzy() { return this.st === 'dizzy'; }
   get fights() { return this.on && !['down', 'cry', 'glad'].includes(this.st); }
   /** Back to its place; what it has lost by halves stays lost. */
@@ -17,7 +19,7 @@ export class Boss {
   touch(x, y, r = .2) { return this.fights && this.st !== 'sleep' && this.st !== 'wake' && ((Math.abs(x - this.x) < KING.w + r && y > this.y - .2 && y < this.y + KING.h + r) || this.hands.some((h) => h.st === 'rest' && Math.abs(x - h.x) < KING.hand + r && y < h.y + .95 + r && y > h.y - .2)); }
   near(x, rx, y0, y1, n) { if (this.touch(clamp(this.x, x - rx, x + rx), clamp(this.y + 1, y0, y1), 0) || this.hands.some((h) => h.st === 'rest' && Math.abs(h.x - x) < rx + .5 && y0 < h.y + .9 && y1 > h.y)) this.hit(n, clamp(this.x, x - rx, x + rx), clamp(this.y + 1.4, y0, y1)); }
   hit(n, x, y) {
-    if (!this.fights || this.inv || ['sleep', 'wake', 'rage'].includes(this.st)) return false; const w = this.w; n *= this.dizzy ? 2 : 1; this.hp = Math.max(0, this.hp - n); this.inv = this.dizzy ? .22 : .32; w.stop = .05; w.say('khit', x, y, { n, big: this.dizzy });
+    if (!this.fights || this.inv || ['sleep', 'wake', 'rage'].includes(this.st)) return false; const w = this.w; n *= this.dizzy ? 2 : n < 2 ? .5 : .8; /* from afar it hardly notices; when it reels, everything counts */ const near = this.hp > this.max * .22; this.hp = Math.max(0, this.hp - n); this.inv = this.dizzy ? .22 : .32; w.stop = .05; w.say('khit', x, y, { n, big: this.dizzy }); if (near && this.ph === 2 && this.hp && this.hp <= this.max * .22) w.say('kfury', this.x, this.y + 3);
     if (!this.hp) { this.fall(); return true; } if (this.ph === 1 && this.hp <= this.max / 2) { this.ph = 2; this.n = 0; this.y = this.A.y; this.clear(); this.go('rage'); w.items.push({ id: ++w.id, k: 'heart', x: this.x, y: this.y + 2.6, vx: this.x > (this.A.x0 + this.A.x1) / 2 ? -4 : 4, vy: 8, t: 0 }); } return true;
   }
   clear() { this.waves.length = this.rocks.length = 0; for (const h of this.hands) h.st = 'back'; }
@@ -60,7 +62,7 @@ export class Boss {
   }
   body(dt) { // its head may be jumped on, its sides may not be touched
     const w = this.w, p = w.p, dx = p.x - this.x, dy = p.y - this.y; if (Math.abs(dx) > KING.w + .3 || dy > KING.h || dy < -1.3) return;
-    if (p.slide) return; if (p.vy < 0 && dy > KING.h - 1.1 && this.st !== 'leap' && this.st !== 'hop') { const n = p.pound ? 2 : 1; p.pound = 0; p.dig = 0; p.vy = 14; p.wet = 0; p.flap = 1; p.vx = sgn(dx) * 3; p.float = w.K.float; p.air = 2; w.say('stomp', p.x, p.y); this.hit(n, p.x, p.y); return; }
+    if (p.slide) return; if (p.vy < 0 && dy > KING.h - 1.1 && this.st !== 'leap' && this.st !== 'hop') { const n = p.pound ? 3 : 2; p.pound = 0; p.dig = 0; p.vy = 14; p.wet = 0; p.flap = 1; p.vx = sgn(dx) * 3; p.float = w.K.float; p.air = 2; w.say('stomp', p.x, p.y); this.hit(n, p.x, p.y); return; }
     if ((this.st === 'leap' && this.k) || this.st === 'hop') return; const s = sgn(dx || -this.dir); if (p.sun) this.hit(2, p.x + dx * -.3, p.y + 1); else if (!this.dizzy) w.hurt(s); const e = this.x + s * (KING.w + .32); p.x += clamp(e - p.x, -9 * dt, 9 * dt); if (p.vx * s < 0) p.vx = 0; p.x = clamp(p.x, this.A.x0 + .5, this.A.x1 - .5);
   }
 }
