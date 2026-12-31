@@ -1,9 +1,12 @@
-// Two far apart in one game. Only the keys travel: both machines take the same steps, each step once both know what both did in it.
+// As many as four far apart in one game. Only the keys travel: all machines take the same steps, each step once everybody's keys for it are known.
+// Who opened the room (the first one) stands in the middle: the others are tied to it alone, and it passes on what each of them does.
 import { roll, seed } from './chance.js';
-const $ = (q) => document.querySelector(q), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), STEP = 1000 / 60, VER = 2, PRE = 'mongle-sky-', LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+const $ = (q) => document.querySelector(q), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), STEP = 1000 / 60, VER = 3, MOST = 4, KINDS = ['cloud', 'capy', 'seal', 'duck'], PRE = 'mongle-sky-', LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
 const lib = () => (window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = LIB; s.onload = ok; s.onerror = () => { s.remove(); no(Error('lib')); }; document.head.append(s); }));
 export const online = (G, { load, clean, fresh }) => {
-  const box = $('#room'); let peer = null, conn = null, code = '', wantCode = '', tries = 0, lost = 0, pinger = 0;
+  const box = $('#room'); let peer = null, conn = null, code = '', wantCode = '', tries = 0, lost = 0, pinger = 0, late = 0, epoch = 0;
+  /** Those tied to the one who opened the room: in play (the first is 2P), and waiting to come in. */
+  let guests = [], queue = [];
   const local = (type, a) => G.run(type, a, 0);
   G.now = () => (G.net ? G.net.tick * STEP : performance.now());
   /** Does something a little later, by the game's own clock when two play. */
@@ -14,13 +17,16 @@ export const online = (G, { load, clean, fresh }) => {
   const view = (t, html, B = []) => { box.innerHTML = '<div><h2></h2><div class="tx"></div><div class="row"></div></div>'; box.querySelector('h2').textContent = t; box.querySelector('.tx').innerHTML = html; const R = box.querySelector('.row'); B.forEach(([l, f], i) => { const b = document.createElement('button'); b.textContent = l; b.className = i ? 'soft' : ''; b.onclick = () => f(b); R.append(b); }); box.classList.add('on'); };
   const shut = () => box.classList.remove('on'), toast = (t) => { const e = $('#toast'); e.textContent = t; e.classList.toggle('on', !!t); };
   const link = () => location.origin + location.pathname + '?room=' + code;
-  const drop = () => { clearInterval(pinger); const c = conn, p = peer; conn = peer = null; try { c?.close(); } catch { /* gone already */ } try { p?.destroy(); } catch { /* gone already */ } };
+  const tell = (c, m) => { try { c?.send(m); } catch { /* closing */ } }, all = (m, but) => { for (const g of guests) if (!g.dead && g !== but) tell(g.c, m); };
+  const cutOff = () => { clearInterval(pinger); clearTimeout(late); const L = [conn, ...guests.map((g) => g.c), ...queue.map((g) => g.c)], p = peer; conn = peer = null; guests = []; queue = []; return () => { for (const c of L) try { c?.close(); } catch { /* gone already */ } try { p?.destroy(); } catch { /* gone already */ } }; };
+  const drop = () => cutOff()();
   /** Out of the room, back to playing alone. */
-  G.leave = (say) => { const was = !!G.net; try { conn?.send({ m: 'bye' }); } catch { /* no longer there */ } const c = conn, p = peer; conn = peer = null; clearInterval(pinger); setTimeout(() => { try { c?.close(); } catch { /* */ } try { p?.destroy(); } catch { /* */ } }, 200); toast(''); if (was) { G.net = null; seed(0); document.body.classList.remove('net'); load(null); G.mode(0); G.lobby(); } if (say) say(); else shut(); };
-  G.room = () => { if (G.net) return view('방에서 나갈까요?', '친구와의 놀이를 끝내고 혼자 하기로 돌아가요.', [['계속 같이 하기', shut], ['나가기', () => G.leave()]]); view('온라인 둘이 하기', '멀리 있는 친구와 한 화면에서 같이 모험해요.<br>한 명이 방을 만들고, 다른 한 명이 들어오면 돼요.', [['방 만들기', make], ['친구 방에 들어가기', () => ask()], ['닫기', shut]]); };
+  G.leave = (say) => { const was = !!G.net; tell(conn, { m: 'bye' }); all({ m: 'bye' }); for (const g of queue) tell(g.c, { m: 'bye' }); setTimeout(cutOff(), 200); toast(''); if (was) { G.net = null; seed(0); document.body.classList.remove('net'); load(null); G.mode(0); G.lobby(); } if (say) say(); else shut(); };
+  const invite = async (b) => { const u = link(); try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: '몽글 같이 하자!', url: u }); else { await navigator.clipboard.writeText(u); b.textContent = '복사했어요!'; } } catch (e) { if (e.name !== 'AbortError') { let i = box.querySelector('input'); if (!i) { i = document.createElement('input'); i.className = 'lk'; i.readOnly = true; i.value = u; box.querySelector('.tx').append(i); } i.select(); } } };
+  G.room = () => { if (G.net) { const n = G.two.length - G.net.gone.length; return view('우리 방', `<b class="code">${code}</b><p>지금 ${n}명이 함께 있어요. ${n < MOST ? `${MOST - n}명 더 들어올 수 있어요.<br>놀고 있을 때 온 친구는 한 판이 끝나면 들어와요.` : '모두 모였어요!'}</p>`, [['계속 같이 하기', shut], ...(n < MOST ? [['초대 주소 복사', invite]] : []), ['방에서 나가기', () => G.leave()]]); } view('온라인 같이 하기', '멀리 있는 친구와 한 화면에서 같이 모험해요. <b>네 명까지</b> 할 수 있어요.<br>한 명이 방을 만들고, 다른 친구들이 들어오면 돼요.', [['방 만들기', make], ['친구 방에 들어가기', () => ask()], ['닫기', shut]]); };
   const ask = (note = '') => { view('친구 방에 들어가기', `${note ? `<p class="no">${note}</p>` : ''}<p>친구가 알려 준 여섯 자리 숫자를 적어 주세요.</p><input id="rc" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="000000" aria-label="방 번호">`, [['들어가기', () => { const v = $('#rc').value.replace(/\D/g, ''); if (v.length === 6) join(v); else $('#rc').focus(); }], ['닫기', () => { drop(); shut(); }]]); const i = $('#rc'); i.focus(); i.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') box.querySelector('.row button').click(); }; };
   const fail = (t, again) => { drop(); view('연결하지 못했어요', t, [['다시 해 보기', again], ['닫기', shut]]); };
-  const WHY = { lib: '인터넷 연결을 확인해 주세요.', 'peer-unavailable': '그 번호의 방이 없어요. 번호가 맞는지, 친구가 방을 열어 두었는지 확인해 주세요.', network: '연결을 도와주는 서버에 닿지 못했어요. 잠시 뒤에 다시 해 주세요.', full: '그 방에는 벌써 두 명이 놀고 있어요.', old: '두 사람의 게임이 서로 달라요. 둘 다 새로고침한 뒤 다시 해 주세요.', slow: '친구에게 닿지 못했어요. 회사나 학교 인터넷은 막혀 있을 수 있으니, 다른 인터넷이나 휴대폰으로 해 보세요.' };
+  const WHY = { lib: '인터넷 연결을 확인해 주세요.', 'peer-unavailable': '그 번호의 방이 없어요. 번호가 맞는지, 친구가 방을 열어 두었는지 확인해 주세요.', network: '연결을 도와주는 서버에 닿지 못했어요. 잠시 뒤에 다시 해 주세요.', full: '그 방에는 벌써 네 명이 놀고 있어요.', old: '친구와 게임이 서로 달라요. 모두 새로고침한 뒤 다시 해 주세요.', slow: '친구에게 닿지 못했어요. 회사나 학교 인터넷은 막혀 있을 수 있으니, 다른 인터넷이나 휴대폰으로 해 보세요.' };
   // ---- opening a room, coming into one
   const make = async (keep) => {
     drop(); view('방을 만들고 있어요', '잠깐만 기다려 주세요…', [['그만두기', () => { drop(); shut(); }]]); const mine = (wantCode = keep === true && code ? code : String(100000 + Math.floor(Math.random() * 900000)));
@@ -28,53 +34,86 @@ export const online = (G, { load, clean, fresh }) => {
     p.on('open', () => { if (peer !== p) return; code = mine; tries = 0; if (!G.net) wait(); });
     p.on('error', (e) => { if (peer !== p) return; if (e.type === 'unavailable-id' && tries++ < 6) { setTimeout(() => peer === p && make(keep === true && tries < 5), keep === true ? 2500 : 50); return; } if (G.net || e.type === 'peer-unavailable') return; fail(WHY.network, () => make()); });
     p.on('disconnected', () => { if (peer === p && !p.destroyed) setTimeout(() => peer === p && !p.destroyed && p.disconnected && p.reconnect(), 1500); });
-    p.on('connection', (c) => { c.on('open', () => { if (peer !== p) return c.close(); if (conn || G.net) { c.send({ m: 'full' }); setTimeout(() => c.close(), 500); return; } conn = c; }); hear(c); });
+    p.on('connection', (c) => { if (peer !== p) return c.close(); hear(c); });
   };
-  const wait = () => view('방이 열렸어요!', `<b class="code">${code}</b><p>친구에게 이 번호를 알려 주거나, 초대 주소를 보내 주세요.<br>친구가 들어오면 저절로 시작돼요.</p>`, [['초대 주소 복사', async (b) => { const u = link(); try { if (navigator.share && matchMedia('(pointer:coarse)').matches) await navigator.share({ title: '몽글 같이 하자!', url: u }); else { await navigator.clipboard.writeText(u); b.textContent = '복사했어요!'; } } catch (e) { if (e.name !== 'AbortError') { let i = box.querySelector('input'); if (!i) { i = document.createElement('input'); i.className = 'lk'; i.readOnly = true; i.value = u; box.querySelector('.tx').append(i); } i.select(); } } }], ['그만두기', () => { drop(); shut(); }]]);
+  const wait = () => view('방이 열렸어요!', `<b class="code">${code}</b><p>친구에게 이 번호를 알려 주거나, 초대 주소를 보내 주세요.<br>친구가 들어오면 저절로 시작돼요.</p>`, [['초대 주소 복사', invite], ['그만두기', () => { drop(); shut(); }]]);
   const join = async (v) => {
     drop(); code = wantCode = v; view('친구 방에 들어가는 중', `<b class="code">${v}</b><p>잠깐만 기다려 주세요…</p>`, [['그만두기', () => { wantCode = ''; drop(); shut(); }]]);
-    try { await lib(); } catch { return fail(WHY.lib, () => join(v)); } if (wantCode !== v) return; const p = (peer = new window.Peer()), late = setTimeout(() => peer === p && !G.net && fail(WHY.slow, () => join(v)), 25000);
+    try { await lib(); } catch { return fail(WHY.lib, () => join(v)); } if (wantCode !== v) return; const p = (peer = new window.Peer()); late = setTimeout(() => peer === p && !G.net && fail(WHY.slow, () => join(v)), 25000);
     p.on('open', () => { if (peer !== p) return; const c = p.connect(PRE + v, { reliable: true, serialization: 'json' }); c.on('open', () => { if (peer !== p) return; conn = c; c.send({ m: 'hi', v: VER }); }); hear(c); });
     p.on('error', (e) => { if (peer !== p || G.net) return; clearTimeout(late); fail(WHY[e.type] || WHY.network, () => (e.type === 'peer-unavailable' ? ask() : join(v))); });
   };
   G.join = (v) => view('친구가 불렀어요!', `<b class="code">${v}</b><p>같이 모험하러 갈까요?</p>`, [['같이 하기', () => join(v)], ['혼자 할래요', shut]]);
-  // ---- what the other one says. It comes from outside, so nothing is taken as it is.
-  const hear = (c) => { c.on('data', (d) => { if (d && typeof d === 'object') { try { heard(d, c); } catch (e) { console.error(e); } } }); const gone = () => { if (c === conn) broken(); }; c.on('close', gone); c.on('error', gone); };
+  // ---- what the others say. It comes from outside, so nothing is taken as it is.
+  const hear = (c) => { c.on('data', (d) => { if (d && typeof d === 'object') { try { heard(d, c); } catch (e) { console.error(e); } } }); const gone = () => { if (c === conn) broken(); else lose(c); }; c.on('close', gone); c.on('error', gone); };
+  const whole = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+  /** The keys of the k-th player, up to step d.a. */
+  const take = (N, k, d) => { if (!(d.a >= N.their[k]) || d.a > N.tick + 900 || !Array.isArray(d.e) || d.e.length > 400) return false; for (const e of d.e) if (Array.isArray(e) && e[0] > N.their[k] && e[0] <= d.a && typeof e[1] === 'string' && (k === 0 || (e[1] !== 'sync' && e[1] !== 'gone'))) (N.theirs[k][e[0]] ||= []).push(e.slice(1, 5)); N.their[k] = d.a; return true; };
+  const speed = (N, want) => { want = clamp(want, 3, 24); if (N.delay < want) N.delay = want; else if (N.delay > want && ++N.calm > 8) { N.calm = 0; N.delay--; } };
   const heard = (d, c) => {
-    if (c !== conn) { if (conn || !['full'].includes(d.m)) return; } const N = G.net; lost = performance.now();
-    if (d.m === 'hi' && peer && !N) { if (d.v !== VER) { c.send({ m: 'old' }); return; } const seedNo = 1 + Math.floor(Math.random() * 2e9), save = G.S(), two = [G.who, G.two[1] === G.who ? null : G.two[1]]; if (!two[1]) two[1] = two[0] === 'duck' ? 'cloud' : 'duck'; c.send({ m: 'go', v: VER, save, seed: seedNo, two }); begin(0, clean(save), seedNo, two); }
-    else if (d.m === 'go' && !N) { if (d.v !== VER) return fail(WHY.old, G.room); begin(1, clean(d.save), +d.seed || 1, ['cloud', 'capy', 'seal', 'duck'].includes(d.two?.[0]) && ['cloud', 'capy', 'seal', 'duck'].includes(d.two?.[1]) && d.two[0] !== d.two[1] ? d.two : ['cloud', 'duck']); }
-    else if (d.m === 'full' || d.m === 'old') fail(WHY[d.m], G.room);
-    else if (d.m === 'bye') broken(1);
-    else if (d.m === 'p') c.send({ m: 'q', t: d.t }); else if (d.m === 'q' && N) { const r = performance.now() - d.t; if (r >= 0 && r < 5000) { N.rtt = N.rtt ? N.rtt * .8 + r * .2 : r; const want = clamp(Math.ceil(N.rtt / 2 / STEP) + 2, 3, 16); if (N.delay < want) N.delay = want; else if (N.delay > want && ++N.calm > 8) { N.calm = 0; N.delay--; } } }
-    else if (!N) return;
-    else if (d.m === 'i') { if (!(d.a >= N.their) || d.a > N.tick + 600 || !Array.isArray(d.e) || d.e.length > 400) return; for (const e of d.e) if (Array.isArray(e) && e[0] > N.their && e[0] <= d.a && typeof e[1] === 'string' && (e[1] !== 'sync' || N.i === 1)) (N.theirs[e[0]] ||= []).push(e.slice(1, 5)); N.their = d.a; N.peerAt = +d.t || 0; N.peerWhen = performance.now(); }
-    else if (d.m === 'late') { N.calm = 0; N.delay = Math.min(20, N.delay + 1); }
-    else if (d.m === 'away') N.away = !!d.on;
-    else if (d.m === 'h') { N.hash[d.t] === undefined ? (N.far[d.t] = d.h) : check(d.t, d.h); }
+    const N = G.net;
+    if (c === conn) { // a visitor hears only the one who opened the room
+      lost = performance.now(); const mine = N && d.g === epoch;
+      if (d.m === 'go') { if (d.v !== VER) return fail(WHY.old, G.room); const T = Array.isArray(d.two) ? d.two.filter((k, i, L) => KINDS.includes(k) && L.indexOf(k) === i) : []; if (T.length < 2 || T.length !== d.two.length || !whole(d.i, 1, T.length - 1)) return; begin(d.i, clean(d.save), +d.seed || 1, T, d.g, d.at); }
+      else if (d.m === 'wait' && !N) { clearTimeout(late); view('친구들이 놀고 있어요', '한 판이 끝나면 저절로 들어가요. 조금만 기다려 주세요!', [['그만두기', () => { drop(); shut(); }]]); }
+      else if (d.m === 'full' || d.m === 'old') fail(WHY[d.m], G.room);
+      else if (d.m === 'bye') broken(1);
+      else if (d.m === 'p') tell(c, { m: 'q', t: d.t }); else if (d.m === 'q' && N) { const r = performance.now() - d.t; if (r >= 0 && r < 5000) { N.rtt = N.rtt ? N.rtt * .8 + r * .2 : r; speed(N, Math.ceil((N.rtt + clamp(+d.o || 0, 0, 1500)) / 2 / STEP) + 2); } }
+      else if (!mine) return;
+      else if (d.m === 'i') { if (!whole(d.k, 0, G.two.length - 1) || d.k === N.i || !take(N, d.k, d)) return; if (!d.k) { N.at[0] = +d.t || 0; N.when[0] = performance.now(); } }
+      else if (d.m === 'late') { N.calm = 0; N.delay = Math.min(24, N.delay + 1); }
+      else if (d.m === 'away') { if (whole(d.k, 0, MOST - 1)) N.away[d.k] = !!d.on; }
+      else if (d.m === 'gone') { if (whole(d.k, 1, G.two.length - 1) && d.k !== N.i) { N.their[d.k] = Infinity; hello('친구 한 명이 집에 갔어요'); } }
+      else if (d.m === 'h') check(d.t, d.h);
+      return;
+    }
+    if (conn || !peer) return; const g = guests.find((q) => q.c === c), w = queue.find((q) => q.c === c); if (g) g.lost = performance.now(); else if (w) w.lost = performance.now();
+    if (d.m === 'hi' && !g && !w) { if (d.v !== VER) return tell(c, { m: 'old' }); if (guests.filter((q) => !q.dead).length + queue.length >= MOST - 1) { tell(c, { m: 'full' }); setTimeout(() => c.close(), 500); return; } queue.push({ c, lost: performance.now(), rtt: 0, at: 0, when: performance.now() }); tell(c, { m: 'wait' }); admit(); }
+    else if (d.m === 'p') tell(c, { m: 'q', t: d.t, o: Math.max(0, ...guests.filter((q) => q !== g && !q.dead).map((q) => q.rtt)) });
+    else if (d.m === 'bye') lose(c);
+    else if (d.m === 'q' && N && g) { const r = performance.now() - d.t; if (r >= 0 && r < 5000) { g.rtt = g.rtt ? g.rtt * .8 + r * .2 : r; N.rtt = Math.max(...guests.map((q) => (q.dead ? 0 : q.rtt))); speed(N, Math.ceil(N.rtt / 2 / STEP) + 2); } }
+    else if (!N || !g || g.dead || d.g !== epoch) return;
+    else if (d.m === 'i') { const k = guests.indexOf(g) + 1; if (!take(N, k, d)) return; N.at[k] = +d.t || 0; N.when[k] = performance.now(); all({ m: 'i', g: epoch, k, a: d.a, e: d.e }, g); }
+    else if (d.m === 'late') { if (d.k === 0) { N.calm = 0; N.delay = Math.min(24, N.delay + 1); } else if (whole(d.k, 1, guests.length)) tell(guests[d.k - 1].c, { m: 'late', g: epoch }); }
+    else if (d.m === 'away') { const k = guests.indexOf(g) + 1; N.away[k] = !!d.on; all({ m: 'away', g: epoch, k, on: !!d.on }, g); }
+    else if (d.m === 'h') check(d.t, d.h);
   };
-  const begin = (i, save, no, two) => {
-    clearTimeout(0); load(save, i === 1); fresh(); seed(no); G.net = { i, tick: 0, real: 0, their: 0, mine: {}, theirs: {}, out: [], sent: 0, pack: [], q: [], delay: 6, rtt: 0, hash: {}, far: {}, stall: 0, slow: 0, calm: 0, wrong: 0, peerAt: 0, peerWhen: performance.now(), away: false }; G.duo = 1; G.two = [...two]; G.who = two[0]; G.turn = 0; G.turnP = 0; document.body.classList.add('net'); shut(); G.lobby(); toast(''); lost = performance.now(); hello(i ? '친구 방에 들어왔어요! 나는 2P예요' : '친구가 왔어요! 나는 1P예요');
-    clearInterval(pinger); pinger = setInterval(() => { if (!conn) return; try { conn.send({ m: 'p', t: performance.now() }); } catch { /* closing */ } if (performance.now() - lost > 20000) broken(); }, 1000);
+  /** One of the visitors is no longer there. The others play on without it; at the next stop the places are given anew. */
+  const lose = (c) => {
+    if (queue.some((q) => q.c === c)) { queue = queue.filter((q) => q.c !== c); return; } const N = G.net, k = guests.findIndex((q) => q.c === c) + 1; if (!k || guests[k - 1].dead || !N) return; guests[k - 1].dead = 1; if (guests.every((q) => q.dead) && !queue.length) return broken(1);
+    N.their[k] = Infinity; all({ m: 'gone', g: epoch, k }); G.send('gone', k); hello('친구 한 명이 집에 갔어요');
+  };
+  /** Lets in who waits, and closes the gap of who left, whenever nothing is going on. */
+  const admit = () => {
+    if (!peer || conn) return; const N = G.net, holes = guests.some((q) => q.dead); if (!queue.length && !holes) return;
+    if (N) { const over = G.box && (G.w.won || G.w.game?.over), idle = G.scene === 'title' || (G.scene === 'map' && !G.busy && !G.box); if (G.tk || !(idle || over)) return; }
+    const map = N && G.scene !== 'title' && !queue.length, keep = [0, ...guests.map((q, i) => (q.dead ? 0 : i + 1)).filter(Boolean)], S = G.S(), T = N ? keep.map((k) => G.two[k]) : [G.who]; for (const k of ['own', 'pow']) S[k] = [0, 1, 2, 3].map((i) => (i < keep.length ? S[k][keep[i]] || 0 : 0));
+    const want = N ? [] : [G.two[1]]; for (let i = 0; i < queue.length; i++) T.push([...want, 'duck', 'cloud', 'capy', 'seal'].find((k) => !T.includes(k))); guests = [...guests.filter((q) => !q.dead), ...queue]; queue = []; if (T.length < 2) return broken(1);
+    const no = 1 + Math.floor(Math.random() * 2e9), save = JSON.parse(JSON.stringify(S)), at = map ? 'map' : '', g = epoch + 1; guests.forEach((q, i) => { q.at = 0; q.when = performance.now(); tell(q.c, { m: 'go', v: VER, save, seed: no, two: T, i: i + 1, g, at }); }); begin(0, clean(save), no, T, g, at);
+  };
+  const begin = (i, save, no, two, g, at) => {
+    const N0 = G.net, now = performance.now(), many = two.map(() => 0); clearTimeout(late); epoch = whole(g, 1, 1e9) ? g : 1; load(save, i > 0); fresh(); seed(no); G.net = { i, tick: 0, real: 0, their: two.map((_, k) => (k === i ? Infinity : 0)), mine: {}, theirs: two.map(() => ({})), out: [], sent: 0, pack: [], q: [], delay: N0?.delay || 6, rtt: N0?.rtt || 0, hash: {}, far: {}, stall: 0, slow: 0, calm: 0, wrong: 0, at: [...many], when: two.map(() => now), away: [], gone: [] }; G.duo = 1; G.two = [...two]; G.who = two[0]; G.turn = 0; G.turnP = 0; document.body.classList.add('net'); shut(); if (at === 'map') G.map(); else G.lobby(); toast(''); lost = now; hello(at === 'map' ? `이제 ${two.length}명이 함께해요! 나는 ${i + 1}P예요` : i && !N0 ? `친구 방에 들어왔어요! 나는 ${i + 1}P예요` : `친구가 왔어요! 모두 ${two.length}명, 나는 ${i + 1}P예요`);
+    clearInterval(pinger); pinger = setInterval(() => { const t = performance.now(), m = { m: 'p', t }; if (conn) { tell(conn, m); if (t - lost > 20000) broken(); } else { all(m); for (const q of [...guests, ...queue]) if (!q.dead && t - q.lost > 20000 && guests.includes(q)) lose(q.c); } }, 1000);
   };
   let hi = 0; const hello = (t) => { const e = $('#toast2'); e.textContent = t; e.classList.add('on'); clearTimeout(hi); hi = setTimeout(() => e.classList.remove('on'), 3200); };
-  const broken = (bye) => { const host = G.net ? G.net.i === 0 : false, c = code; if (!conn && !G.net) return; const was = !!G.net; if (!was) { conn = null; return; } G.leave(() => view(bye ? '친구가 방에서 나갔어요' : '친구와 연결이 끊겼어요', host ? '깬 길과 물방울은 잘 저장되어 있어요.' : '친구 방이 아직 열려 있으면 다시 들어갈 수 있어요.', [[host ? '방 다시 열기' : '다시 들어가기', () => { code = c; host ? make(true) : join(c); }], ['혼자 하기', shut]])); };
+  const broken = (bye) => { const host = G.net ? G.net.i === 0 : false, c = code; if (!G.net) { if (conn) fail(bye ? '친구가 방을 닫았어요.' : WHY.slow, () => join(c)); return; } G.leave(() => view(bye ? '친구들이 방에서 나갔어요' : '친구와 연결이 끊겼어요', host ? '깬 길과 물방울은 잘 저장되어 있어요.' : '친구 방이 아직 열려 있으면 다시 들어갈 수 있어요.', [[host ? '방 다시 열기' : '다시 들어가기', () => { code = c; host ? make(true) : join(c); }], ['혼자 하기', shut]])); };
   // ---- the steps
   const print = () => { let h = 7; const add = (v) => { const s = typeof v === 'number' ? v.toFixed(6) : String(v); for (let i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) | 0; }, w = G.w; add(G.scene); add(G.id || ''); add(G.S().n); add(G.tk ? G.tk.i : -1); add(G.box ? G.box.id : -1); for (const p of w.ps) for (const k of ['x', 'y', 'vx', 'vy', 'hp', 'dir']) add(p[k]); for (const f of w.foes) { add(f.x); add(f.y); add(f.st); } add(w.shots.length); add(w.items.length); add(w.n); if (w.boss) { add(w.boss.x); add(w.boss.y); add(w.boss.hp); add(w.boss.st); } if (w.game) { add(w.game.left); w.game.score.forEach(add); } return h; };
-  const check = (t, far) => { const N = G.net; if (N.hash[t] !== far) { N.wrong++; console.warn('두 화면이 달라요', t); if (N.i === 0 && !N.fix) { N.fix = 1; G.send('sync', JSON.parse(JSON.stringify(G.S())), 1 + Math.floor(Math.random() * 2e9)); } } delete N.hash[t]; delete N.far[t]; };
-  const flush = (N) => { let any = 0; while (N.sent < N.tick + N.delay) { N.sent++; if (N.out.length) { const L = N.out.splice(0); N.mine[N.sent] = L; for (const e of L) N.pack.push([N.sent, ...e]); any = 1; } } if (any || N.sent - (N.told || 0) >= 2) { N.told = N.sent; try { conn?.send({ m: 'i', a: N.sent, t: N.tick, e: N.pack }); } catch { /* closing */ } N.pack = []; } };
-  /** Every picture: as many steps as time asks for and both sides allow. */
+  const check = (t, h) => { const N = G.net; if (!whole(t, 1, 1e9)) return; if (N.hash[t] === undefined) { if (t > N.tick) (N.far[t] ||= []).push(h); return; } if (N.hash[t] !== h) { N.wrong++; console.warn('두 화면이 달라요', t); if (N.i === 0 && !N.fix) { N.fix = 1; G.send('sync', JSON.parse(JSON.stringify(G.S())), 1 + Math.floor(Math.random() * 2e9)); } } };
+  const out = (m) => { m.g = epoch; if (conn) tell(conn, m); else { m.k = 0; all(m); } };
+  const flush = (N) => { let any = 0; while (N.sent < N.tick + N.delay) { N.sent++; if (N.out.length) { const L = N.out.splice(0); N.mine[N.sent] = L; for (const e of L) N.pack.push([N.sent, ...e]); any = 1; } } if (any || N.sent - (N.told || 0) >= 2) { N.told = N.sent; out({ m: 'i', a: N.sent, t: N.tick, e: N.pack }); N.pack = []; } };
+  /** Every picture: as many steps as time asks for and all sides allow. */
   G.steer = (dt) => {
-    const N = G.net; flush(N); const lead = N.tick - (N.peerAt + (performance.now() - N.peerWhen + N.rtt / 2) / STEP); N.real = Math.min(120, N.real + dt * 1000 * (lead > 1.5 ? .95 : lead < -1.5 ? 1.05 : 1)); if (lead < -20) N.real = Math.min(120, N.real + STEP * 2); let n = 0;
+    if (!conn) admit(); const N = G.net; flush(N); const now = performance.now(), who = N.i ? [0] : guests.map((q, i) => (q.dead ? 0 : i + 1)).filter(Boolean), ready = () => Math.min(...N.their); let lead = 0; for (const k of who) lead += N.tick - (N.at[k] + (now - N.when[k] + (N.i ? N.rtt : guests[k - 1].rtt) / 2) / STEP); lead /= who.length || 1; N.real = Math.min(120, N.real + dt * 1000 * (lead > 1.5 ? .95 : lead < -1.5 ? 1.05 : 1)); if (lead < -20) N.real = Math.min(120, N.real + STEP * 2); let n = 0;
     while (G.net === N && N.real >= STEP && n < 7) {
-      if (N.tick + 1 > N.their) break; N.tick++; N.real -= STEP; n++; const t = N.tick, both = N.i ? [N.theirs[t], N.mine[t]] : [N.mine[t], N.theirs[t]]; delete N.mine[t]; delete N.theirs[t];
-      both.forEach((L, i) => { for (const [type, ...a] of L || []) if (type === 'sync' ? i === 0 : 1) G.run(type, a, i); }); const due = N.q.filter((o) => o[0] <= t); if (due.length) { N.q = N.q.filter((o) => o[0] > t); due.forEach((o) => o[1]()); }
-      flush(N); G.view.skip = N.real >= STEP && N.tick + 1 <= N.their && n < 6; G.tick(1 / 60); G.view.skip = 0; if (t % 60 === 0) { N.hash[t] = print(); try { conn?.send({ m: 'h', t, h: N.hash[t] }); } catch { /* closing */ } if (N.far[t] !== undefined) check(t, N.far[t]); }
+      if (N.tick + 1 > ready()) break; N.tick++; N.real -= STEP; n++; const t = N.tick; G.two.map((_, i) => { const H = i === N.i ? N.mine : N.theirs[i], L = H[t]; delete H[t]; return L; }).forEach((L, i) => { for (const [type, ...a] of L || []) if (i === 0 || (type !== 'sync' && type !== 'gone')) G.run(type, a, i); });
+      const due = N.q.filter((o) => o[0] <= t); if (due.length) { N.q = N.q.filter((o) => o[0] > t); due.forEach((o) => o[1]()); }
+      flush(N); G.view.skip = N.real >= STEP && N.tick + 1 <= ready() && n < 6; G.tick(1 / 60); G.view.skip = 0; if (t % 60 === 0) { N.hash[t] = print(); delete N.hash[t - 900]; out({ m: 'h', t, h: N.hash[t] }); for (const h of N.far[t] || []) check(t, h); delete N.far[t]; }
     }
-    if (G.net !== N) return; if (N.real >= STEP && !n) { N.stall += dt; N.slow += dt; if (N.slow > .12 && !N.away) { N.slow = 0; try { conn?.send({ m: 'late' }); } catch { /* closing */ } } } else if (n) N.stall = 0; toast(N.stall > .8 ? (N.away ? '친구가 잠깐 다른 창을 보고 있어요' : '친구를 기다리고 있어요…') : '');
+    if (G.net !== N) return; const k = N.their.findIndex((a) => a < N.tick + 1); if (N.real >= STEP && !n) { N.stall += dt; N.slow += dt; if (N.slow > .12 && k >= 0 && !N.away[k]) { N.slow = 0; if (conn) out({ m: 'late', k }); else tell(guests[k - 1]?.c, { m: 'late', g: epoch }); } } else if (n) N.stall = 0; toast(N.stall > .8 ? (N.away[k] ? '친구가 잠깐 다른 창을 보고 있어요' : '친구를 기다리고 있어요…') : '');
   };
-  G.sync = (save, no) => { const c = clean(save); load(c, G.net.i === 1); seed(+no || 1); G.net.q = []; G.net.fix = 0; G.net.hash = {}; G.net.far = {}; G.duo = 1; fresh(); G.busy = 0; if (G.S().seen) G.map(); else G.lobby(); hello('두 화면을 다시 맞췄어요'); };
-  addEventListener('visibilitychange', () => { if (G.net) try { conn?.send({ m: 'away', on: document.hidden }); } catch { /* closing */ } }); addEventListener('pagehide', () => { try { conn?.send({ m: 'bye' }); } catch { /* closing */ } });
+  G.sync = (save, no) => { const c = clean(save); load(c, G.net.i > 0); seed(+no || 1); G.net.q = []; G.net.fix = 0; G.net.hash = {}; G.net.far = {}; G.duo = 1; fresh(); G.busy = 0; if (G.S().seen) G.map(); else G.lobby(); hello('두 화면을 다시 맞췄어요'); };
+  addEventListener('visibilitychange', () => { if (G.net) out({ m: 'away', on: document.hidden }); }); addEventListener('pagehide', () => { tell(conn, { m: 'bye' }); all({ m: 'bye' }); });
   $('#online').onclick = () => G.room();
   { const v = new URLSearchParams(location.search).get('room'); G.called = /^\d{6}$/.test(v || '') ? v : ''; }
 };
