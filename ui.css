@@ -69,3 +69,6 @@ body.tale:has(#talk.flat.up.on) #hp3,body.tale:has(#talk.flat.up.on) #hp4{visibi
 @media(orientation:portrait){body:has(#title.on) #pad{display:none!important}}
 /*title*/
 #ask:empty{display:none}#ways{flex-wrap:nowrap}#online{background:#6fcfb0!important;color:#fff!important;-webkit-text-stroke:4px #3a9c80!important;paint-order:stroke fill;box-shadow:0 4px 0 #3f9f84!important}#ways button{white-space:nowrap}
+/*seats*/
+#mode:empty,#how:empty,.net #mode{display:none!important}#mode .seat{color:#fff}#mode .seat.p1{background:#ff7d45}#mode .seat.p2{background:#4a90e8}#mode .seat.p3{background:#3fae7c}#mode .seat.p4{background:#9a72e6}#mode .add{background:#ffffffb0;color:#5b4a68}#mode .add i{font-style:normal;opacity:.75;margin-left:5px}#mode kbd{font:inherit;background:#5b4a68;color:#fff;border-radius:5px;padding:0 7px}
+@media(min-height:521px) and (min-aspect-ratio:1/1){#more{bottom:8px;gap:5px}}
